@@ -192,7 +192,7 @@ def parse(filename):
     sourcefile_map = get_sourcefile_map()
     
     entries = []
-    pat_head = re.compile(r'^\s*([a-zA-Z0-9-_?:]+):')
+    pat_head = re.compile(r'^\s*([a-zA-Z0-9-_?$:]+):')
     
     with open(filename) as infl:
         entry = None
