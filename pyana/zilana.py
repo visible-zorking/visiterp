@@ -303,6 +303,9 @@ class Zcode:
                     elif valtok.matchform('IVECTOR', 1) or valtok.matchform('IUVECTOR', 1):
                         # Top-level array in Suspended which is not relevant.
                         continue
+                    elif valtok.matchform('ITABLE', 1):
+                        # Top-level array in Zork r52, ditto.
+                        continue
                     elif valtok.matchform('SETG', 1):
                         # Top-level array in Witness which is not relevant.
                         continue
