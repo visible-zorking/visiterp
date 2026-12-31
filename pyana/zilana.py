@@ -275,7 +275,7 @@ class Zcode:
                     raise Exception('Global has no name: %s' % (tok.posstr(),))
                 if len(tok.children) >= 3:
                     globtok = tok.children[2]
-                    if globtok.typ is TokType.ID and globtok.typ == ':':
+                    if globtok.typ is TokType.ID and globtok.val == ':':
                         if tok.children[3].typ is TokType.ID:
                             typedecl = tok.children[3].val
                             zglob.typedecl = typedecl
