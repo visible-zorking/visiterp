@@ -57,7 +57,7 @@ class SyntaxColorer:
                     raise Exception('location clash (%s): %s' % (obj, lockey,))
                 self.loctoentity[lockey] = obj
 
-    def colorize(self, tokls, res, defentity, depth=0):
+    def colorize(self, tokls, res, defentity=None, depth=0):
         localids = set()
         if defentity and isinstance(defentity, ZRoutine):
             localids = set(defentity.args)
@@ -189,7 +189,7 @@ def colorize_file(colorer, filename, reindent=False):
     #dumptokens(tokls, withpos=True)
     
     colres = []
-    colorer.colorize(tokls, colres, None)
+    colorer.colorize(tokls, colres)
     #dumpcolors(colres)
 
     indentres = None
