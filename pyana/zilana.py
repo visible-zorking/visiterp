@@ -236,6 +236,24 @@ class Zcode:
         self.findall()
         self.findextra()
 
+    def get(self, key):
+        glob = next(filter(lambda val: val.name == key, self.globals), None)
+        if glob:
+            return glob
+        con = next(filter(lambda val: val.name == key, self.constants), None)
+        if con:
+            return con
+        rtn = next(filter(lambda val: val.name == key, self.routines), None)
+        if rtn:
+            return rtn
+        obj = next(filter(lambda val: val.name == key, self.objects), None)
+        if obj:
+            return obj
+        act = next(filter(lambda val: val.name == key, self.actions), None)
+        if act:
+            return act
+        return None
+
     def findsourceorder(self):
         # Get a list of all source files, in the order they were included
         fileset = set()
