@@ -45,6 +45,7 @@ class ZConstant:
     def __init__(self, name, value, ctok):
         self.name = name
         self.value = value
+        self.typedecl = None
         self.ctok = ctok
 
     def __repr__(self):
@@ -287,9 +288,14 @@ class Zcode:
                 # DEBUG. We'll put them in the regular constant table.
                 # (This duplicates the logic of findsetg() above. Sorry.)
                 setg = (tok.children[0].val == 'SETG')
+                typedecl = None
                 idtok = tok.children[1]
                 if idtok.typ is TokType.ID:
                     valtok = tok.children[2]
+                    if valtok.typ is TokType.ID and valtok.val == ':':
+                        if tok.children[3].typ is TokType.ID:
+                            typedecl = tok.children[3].val
+                        valtok = tok.children[4]
                     if valtok.typ is TokType.NUM:
                         constval = valtok.num
                     elif valtok.typ is TokType.STR:
@@ -314,6 +320,8 @@ class Zcode:
                         if constval is None:
                             raise Exception('Constant has no value: %s' % (idtok.val,))
                     zconst = ZConstant(idtok.val, constval, tok)
+                    if typedecl:
+                        zconst.typedecl = typedecl
                     self.constants.append(zconst)
                     tok.defentity = zconst
                 else:
