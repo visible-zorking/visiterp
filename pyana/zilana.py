@@ -429,6 +429,8 @@ class Zcode:
     def parseconstant(self, tok):
         if tok.typ is TokType.NUM:
             return tok.num
+        if tok.typ is TokType.ID and tok.val == 'T':
+            return 1
         if tok.typ is TokType.GROUP:
             if not tok.children:
                 return 0
