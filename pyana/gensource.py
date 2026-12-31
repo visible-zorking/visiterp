@@ -3,7 +3,7 @@ import re
 import json
 
 from writer import get_sourcefile_map
-from scolor import prep_syntax_coloring, colorize_file
+from scolor import SyntaxColorer, colorize_file
 
 def write_source(filename):
     sourcefile_map = get_sourcefile_map()
@@ -29,11 +29,12 @@ pat_spaces = re.compile('^[ ]+$')
 def write_source_colored(filename, zcode, reindent=False):
     sourcefile_map = get_sourcefile_map()
     print('...writing colorized', len(sourcefile_map), 'source files:', filename)
-    
-    prep_syntax_coloring(zcode)
+
+    colorer = SyntaxColorer()
+    colorer.prep(zcode)
     map = {}
     for srcfile in sourcefile_map:
-        lines = colorize_file(os.path.join('gamesrc', srcfile), reindent=reindent)
+        lines = colorize_file(colorer, os.path.join('gamesrc', srcfile), reindent=reindent)
         shortlines = []
         for srcline in lines:
             ls = []

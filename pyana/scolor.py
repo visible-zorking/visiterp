@@ -7,34 +7,172 @@ from zilana import teststaticcond, ZRoutine
 from monkey import monkeyadjustifdef
 from writer import get_attributes, get_properties
 
-gameid = None
-compileconstants = {}
-implicitids = set()
-linkids = {}
-loctoentity = {}
+class Color(StrEnum):
+    STR = 'STR'           # String
+    ID = 'ID'             # Normal identifier (will link to def)
+    IMPLID = 'IMPLID'     # Identifier with no definition (will open a tab)
+    LOCALID = 'LOCALID'   # Local-variable identifier
+    IDDEF = 'IDDEF'       # Identifier being defined
+    DICT = 'DICT'         # Dictionary word
+    COMMENT = 'COMMENT'   # Commented-out element
+    IFNDEF = 'IFNDEF'     # Compiled-out element
 
-def prep_syntax_coloring(zcode):
-    global gameid
-    gameid = zcode.gameid
-    compileconstants.update(zcode.compileconstants)
+
+class SyntaxColorer:
+    def __init__(self):
+        self.gameid = None
+        self.compileconstants = {}
+        self.implicitids = set()
+        self.linkids = {}
+        self.loctoentity = {}
+
+    def prep(self, zcode):
+        self.gameid = zcode.gameid
+        
+        self.compileconstants.update(zcode.compileconstants)
     
-    # A global can be defined more than once (see LUCKY, WON-FLAG).
-    # We just let one definition win.
-    absorb_entities([ (glo, glo.gtok) for glo in zcode.globals ], dupcheck=False)
-    absorb_entities([ (obj, obj.objtok) for obj in zcode.objects ])
-    absorb_entities([ (rtn, rtn.rtok) for rtn in zcode.routines ])
-    absorb_entities([ (con, con.ctok) for con in zcode.constants ], dupcheck=False)
-    for (num, attr) in get_attributes():
-        if attr in implicitids:
-            raise Exception('symbol clash: %s' % (attr,))
-        implicitids.add(attr)
-    for (num, prop) in get_properties():
-        implicitids.add('P?'+prop)
+        # A global can be defined more than once (see LUCKY, WON-FLAG).
+        # We just let one definition win.
+        self.absorb_entities([ (glo, glo.gtok) for glo in zcode.globals ], dupcheck=False)
+        self.absorb_entities([ (obj, obj.objtok) for obj in zcode.objects ])
+        self.absorb_entities([ (rtn, rtn.rtok) for rtn in zcode.routines ])
+        self.absorb_entities([ (con, con.ctok) for con in zcode.constants ], dupcheck=False)
+        for (num, attr) in get_attributes():
+            if attr in self.implicitids:
+                raise Exception('symbol clash: %s' % (attr,))
+            self.implicitids.add(attr)
+        for (num, prop) in get_properties():
+            self.implicitids.add('P?'+prop)
+
+    def absorb_entities(self, ls, dupcheck=True):
+        for obj, tok in ls:
+            if dupcheck and obj.name in self.linkids:
+                raise Exception('symbol clash: %s' % (obj.name,))
+            self.linkids[obj.name] = tok
+            if tok:
+                lockey = tok.posstr()
+                if lockey in self.loctoentity:
+                    raise Exception('location clash (%s): %s' % (obj, lockey,))
+                self.loctoentity[lockey] = obj
+
+    def colorize(self, tokls, res, defentity, depth=0):
+        localids = set()
+        if defentity and isinstance(defentity, ZRoutine):
+            localids = set(defentity.args)
+            
+        for tok in tokls:
+            if self.gameid is not None and monkeyadjustifdef(tok, self.gameid, forscolor=True):
+                res.append( (tok, Color.IFNDEF) )
+                continue
+            if tok.typ is TokType.STR:
+                if tok.val in ('AUX', 'OPTIONAL', 'ARGS'):
+                    # not really a string
+                    continue
+                res.append( (tok, Color.STR) )
+                continue
+            if tok.typ is TokType.ID:
+                if tok.val in localids:
+                    res.append( (tok, Color.LOCALID) )
+                elif tok.val in self.linkids:
+                    if defentity and defentity.name == tok.val:
+                        res.append( (tok, Color.IDDEF) )
+                    else:
+                        res.append( (tok, Color.ID) )
+                elif tok.val in self.implicitids:
+                    res.append( (tok, Color.IMPLID) )
+                elif tok.val.startswith('W?'):
+                    res.append( (tok, Color.DICT) )
+                continue
+            
+            if tok.typ is TokType.GROUP and tok.val == ';':
+                res.append( (tok, Color.COMMENT) )
+                continue
+            
+            if tok.typ is TokType.GROUP and tok.val == '%' and tok.children:
+                ctok = tok.children[0]
+                if ctok.matchform('COND', 0):
+                    self.colorize([ ctok.children[0] ], res, defentity, depth+1)
+                    found = None
+                    for cgrp in ctok.children[ 1 : ]:
+                        if found:
+                            res.append( (cgrp, Color.IFNDEF) )
+                            continue
+                        found = teststaticcond(cgrp, self.compileconstants)
+                        if found:
+                            self.colorize([ cgrp ], res, defentity, depth+1)
+                        else:
+                            res.append( (cgrp, Color.IFNDEF) )
+                            continue
+                    continue
+            if depth == 0 and tok.matchform('COND', 0):
+                self.colorize([ tok.children[0] ], res, defentity, depth+1)
+                found = None
+                for cgrp in tok.children[ 1 : ]:
+                    if found:
+                        res.append( (cgrp, Color.IFNDEF) )
+                        continue
+                    found = teststaticcond(cgrp, self.compileconstants)
+                    if found:
+                        self.colorize([ cgrp ], res, defentity, depth+1)
+                    else:
+                        res.append( (cgrp, Color.IFNDEF) )
+                        continue
+                continue
+                
+            if tok.typ is TokType.GROUP and tok.val == '()' and tok.children:
+                if tok.children[0].idmatch(('SYNONYM', 'ADJECTIVE')):
+                    for subtok in tok.children[1:]:
+                        if subtok.typ is TokType.ID:
+                            res.append( (subtok, Color.DICT) )
+                        if subtok.typ is TokType.GROUP and subtok.val == ';':
+                            res.append( (subtok, Color.COMMENT) )
+                    continue
+                if tok.children[0].idmatch('PSEUDO'):
+                    for subtok in tok.children[1:]:
+                        if subtok.typ is TokType.STR:
+                            res.append( (subtok, Color.DICT) )
+                        if subtok.typ is TokType.ID and subtok.val in self.linkids:
+                            res.append( (subtok, Color.ID) )
+                    continue
+            if tok.matchform('BUZZ', 1):
+                for subtok in tok.children[1:]:
+                    if subtok.typ is TokType.ID:
+                        res.append( (subtok, Color.DICT) )
+                continue
+            if tok.matchform('DIRECTIONS', 1):
+                for subtok in tok.children[1:]:
+                    if subtok.typ is TokType.ID:
+                        res.append( (subtok, Color.DICT) )
+                continue
+            if tok.matchform('SYNONYM', 1):
+                for subtok in tok.children[1:]:
+                    if subtok.typ is TokType.ID:
+                        res.append( (subtok, Color.DICT) )
+                continue
+            if tok.matchform('SYNTAX', 3):
+                eqpos = 1
+                for subtok in tok.children[1:]:
+                    if subtok.idmatch('='):
+                        break
+                    if subtok.typ is TokType.ID and subtok.val != 'OBJECT':
+                        res.append( (subtok, Color.DICT) )
+                    eqpos += 1
+                self.colorize(tok.children[ eqpos+1 : ], res, defentity, depth+1)
+                continue
+            
+            if tok.children:
+                subentity = defentity
+                if not subentity:
+                    lockey = tok.posstr()
+                    if lockey in self.loctoentity:
+                        subentity = self.loctoentity[lockey]
+                self.colorize(tok.children, res, subentity, depth+1)
+
 
 ### special-case property names in a ROOM/OBJECT declaration
 ### (and special-special case the DIR TO/PER/etc lines)
         
-def colorize_file(filename, reindent=False):
+def colorize_file(colorer, filename, reindent=False):
     # This is awkward. We just parsed the ZIL for the zcode object,
     # but we want to do it again for the syntax coloring. (The first
     # time we stripped out comments and conditional compilation, but
@@ -44,12 +182,12 @@ def colorize_file(filename, reindent=False):
     # we probably now want to omit them. Unless we don't. So we use a
     # modified monkey string.
     
-    lex = Lexer(filename, monkeypatch=gameid+'.scolor')
+    lex = Lexer(filename, monkeypatch=colorer.gameid+'.scolor')
     tokls = lex.readfile(includes=False)
     #dumptokens(tokls, withpos=True)
     
     colres = []
-    colorize(tokls, colres, None)
+    colorer.colorize(tokls, colres, None)
     #dumpcolors(colres)
 
     indentres = None
@@ -61,140 +199,6 @@ def colorize_file(filename, reindent=False):
     lines = color_file_lines(filename, colres, indentres)
     #dumplines(lines)
     return lines
-
-def absorb_entities(ls, dupcheck=True):
-    for obj, tok in ls:
-        if dupcheck and obj.name in linkids:
-            raise Exception('symbol clash: %s' % (obj.name,))
-        linkids[obj.name] = tok
-        if tok:
-            lockey = tok.posstr()
-            if lockey in loctoentity:
-                raise Exception('location clash (%s): %s' % (obj, lockey,))
-            loctoentity[lockey] = obj
-
-class Color(StrEnum):
-    STR = 'STR'           # String
-    ID = 'ID'             # Normal identifier (will link to def)
-    IMPLID = 'IMPLID'     # Identifier with no definition (will open a tab)
-    LOCALID = 'LOCALID'   # Local-variable identifier
-    IDDEF = 'IDDEF'       # Identifier being defined
-    DICT = 'DICT'         # Dictionary word
-    COMMENT = 'COMMENT'   # Commented-out element
-    IFNDEF = 'IFNDEF'     # Compiled-out element
-
-def colorize(tokls, res, defentity, depth=0):
-    localids = set()
-    if defentity and isinstance(defentity, ZRoutine):
-        localids = set(defentity.args)
-        
-    for tok in tokls:
-        if gameid is not None and monkeyadjustifdef(tok, gameid, forscolor=True):
-            res.append( (tok, Color.IFNDEF) )
-            continue
-        if tok.typ is TokType.STR:
-            if tok.val in ('AUX', 'OPTIONAL', 'ARGS'):
-                # not really a string
-                continue
-            res.append( (tok, Color.STR) )
-            continue
-        if tok.typ is TokType.ID:
-            if tok.val in localids:
-                res.append( (tok, Color.LOCALID) )
-            elif tok.val in linkids:
-                if defentity and defentity.name == tok.val:
-                    res.append( (tok, Color.IDDEF) )
-                else:
-                    res.append( (tok, Color.ID) )
-            elif tok.val in implicitids:
-                res.append( (tok, Color.IMPLID) )
-            elif tok.val.startswith('W?'):
-                res.append( (tok, Color.DICT) )
-            continue
-        
-        if tok.typ is TokType.GROUP and tok.val == ';':
-            res.append( (tok, Color.COMMENT) )
-            continue
-        
-        if tok.typ is TokType.GROUP and tok.val == '%' and tok.children:
-            ctok = tok.children[0]
-            if ctok.matchform('COND', 0):
-                colorize([ ctok.children[0] ], res, defentity, depth+1)
-                found = None
-                for cgrp in ctok.children[ 1 : ]:
-                    if found:
-                        res.append( (cgrp, Color.IFNDEF) )
-                        continue
-                    found = teststaticcond(cgrp, compileconstants)
-                    if found:
-                        colorize([ cgrp ], res, defentity, depth+1)
-                    else:
-                        res.append( (cgrp, Color.IFNDEF) )
-                        continue
-                continue
-        if depth == 0 and tok.matchform('COND', 0):
-            colorize([ tok.children[0] ], res, defentity, depth+1)
-            found = None
-            for cgrp in tok.children[ 1 : ]:
-                if found:
-                    res.append( (cgrp, Color.IFNDEF) )
-                    continue
-                found = teststaticcond(cgrp, compileconstants)
-                if found:
-                    colorize([ cgrp ], res, defentity, depth+1)
-                else:
-                    res.append( (cgrp, Color.IFNDEF) )
-                    continue
-            continue
-            
-        if tok.typ is TokType.GROUP and tok.val == '()' and tok.children:
-            if tok.children[0].idmatch(('SYNONYM', 'ADJECTIVE')):
-                for subtok in tok.children[1:]:
-                    if subtok.typ is TokType.ID:
-                        res.append( (subtok, Color.DICT) )
-                    if subtok.typ is TokType.GROUP and subtok.val == ';':
-                        res.append( (subtok, Color.COMMENT) )
-                continue
-            if tok.children[0].idmatch('PSEUDO'):
-                for subtok in tok.children[1:]:
-                    if subtok.typ is TokType.STR:
-                        res.append( (subtok, Color.DICT) )
-                    if subtok.typ is TokType.ID and subtok.val in linkids:
-                        res.append( (subtok, Color.ID) )
-                continue
-        if tok.matchform('BUZZ', 1):
-            for subtok in tok.children[1:]:
-                if subtok.typ is TokType.ID:
-                    res.append( (subtok, Color.DICT) )
-            continue
-        if tok.matchform('DIRECTIONS', 1):
-            for subtok in tok.children[1:]:
-                if subtok.typ is TokType.ID:
-                    res.append( (subtok, Color.DICT) )
-            continue
-        if tok.matchform('SYNONYM', 1):
-            for subtok in tok.children[1:]:
-                if subtok.typ is TokType.ID:
-                    res.append( (subtok, Color.DICT) )
-            continue
-        if tok.matchform('SYNTAX', 3):
-            eqpos = 1
-            for subtok in tok.children[1:]:
-                if subtok.idmatch('='):
-                    break
-                if subtok.typ is TokType.ID and subtok.val != 'OBJECT':
-                    res.append( (subtok, Color.DICT) )
-                eqpos += 1
-            colorize(tok.children[ eqpos+1 : ], res, defentity, depth+1)
-            continue
-        
-        if tok.children:
-            subentity = defentity
-            if not subentity:
-                lockey = tok.posstr()
-                if lockey in loctoentity:
-                    subentity = loctoentity[lockey]
-            colorize(tok.children, res, subentity, depth+1)
 
 def dumpcolors(ls):
     for (tok, color) in ls:
