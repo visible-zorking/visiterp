@@ -104,6 +104,8 @@ def findsetg(ls):
                 valtok = tok.children[2]
                 if valtok.typ is TokType.NUM:
                     constval = valtok.num
+                elif valtok.typ is TokType.ID and valtok.val == 'T':
+                    constval = 1
                 elif valtok.typ is TokType.STR:
                     # ZIL conventionally has a SETG constant
                     # SIBREAKS which is a string. We're just gonna
