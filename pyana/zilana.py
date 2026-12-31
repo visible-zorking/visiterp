@@ -116,6 +116,9 @@ def findsetg(ls):
                 elif valtok.matchform('IVECTOR', 1) or valtok.matchform('IUVECTOR', 1):
                     # Top-level array in Suspended which is not relevant.
                     continue
+                elif valtok.matchform('ITABLE', 1):
+                    # Top-level array in Zork r52, ditto.
+                    continue
                 else:
                     raise Exception('SETG has no value: %s' % (idtok.val,))
                 map[idtok.val] = constval
