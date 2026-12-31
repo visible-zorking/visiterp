@@ -16,7 +16,7 @@ class Color(StrEnum):
     DICT = 'DICT'         # Dictionary word
     COMMENT = 'COMMENT'   # Commented-out element
     IFNDEF = 'IFNDEF'     # Compiled-out element
-
+    DIFF = 'DIFF'         # Element marked as changed (for 3zork)
 
 class SyntaxColorer:
     def __init__(self):
