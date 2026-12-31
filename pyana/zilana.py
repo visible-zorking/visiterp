@@ -190,7 +190,8 @@ def teststaticcond(cgrp, compileconstants):
             # we only check PREDGEN this way, and it suffices to hardwire
             # it "true". In the future we may need to be more clever.
             return True
-        if condgrp.matchform('==?', 2):
+        if condgrp.matchform('==?', 2) or condgrp.matchform('N==?', 2):
+            sense = condgrp.matchform('==?', 2)
             keytok = condgrp.children[1]
             valtok = condgrp.children[2]
             if keytok.typ is TokType.GROUP and keytok.val == "," and keytok.children:
@@ -200,7 +201,11 @@ def teststaticcond(cgrp, compileconstants):
                         raise Exception('compile-time COND for unknown constant: %s' % (kidtok.val,))
                     if valtok.typ is not TokType.NUM:
                         raise Exception('compile-time COND for non-numeric constant: %s' % (kidtok.val,))
-                    return (valtok.num == compileconstants[kidtok.val])
+                    flag = (valtok.num == compileconstants[kidtok.val])
+                    if sense:
+                        return flag
+                    else:
+                        return not flag
         return False
 
     if evalstaticcond(condgrp):
