@@ -26,7 +26,7 @@ class SyntaxColorer:
         self.linkids = {}
         self.loctoentity = {}
 
-    def prep(self, zcode):
+    def prep(self, zcode, usegamedat=True):
         self.gameid = zcode.gameid
         
         self.compileconstants.update(zcode.compileconstants)
@@ -37,12 +37,14 @@ class SyntaxColorer:
         self.absorb_entities([ (obj, obj.objtok) for obj in zcode.objects ])
         self.absorb_entities([ (rtn, rtn.rtok) for rtn in zcode.routines ])
         self.absorb_entities([ (con, con.ctok) for con in zcode.constants ], dupcheck=False)
-        for (num, attr) in get_attributes():
-            if attr in self.implicitids:
-                raise Exception('symbol clash: %s' % (attr,))
-            self.implicitids.add(attr)
-        for (num, prop) in get_properties():
-            self.implicitids.add('P?'+prop)
+
+        if usegamedat:
+            for (num, attr) in get_attributes():
+                if attr in self.implicitids:
+                    raise Exception('symbol clash: %s' % (attr,))
+                self.implicitids.add(attr)
+            for (num, prop) in get_properties():
+                self.implicitids.add('P?'+prop)
 
     def absorb_entities(self, ls, dupcheck=True):
         for obj, tok in ls:
