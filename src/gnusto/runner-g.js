@@ -157,6 +157,13 @@ var GnustoRunner = Object.subClass({
             {
                 ui.erase_window( effect1 );
             }
+            if ( effect == GNUSTO_EFFECT_RESETWINDOW )
+            {
+                // Erase, unsplit, select window 0.
+                ui.split_window( 0 );
+                ui.set_window( 0 );
+                ui.erase_window( 0 );
+            }
             if ( effect == GNUSTO_EFFECT_ERASELINE )
             {
                 ui.erase_line( effect1 );

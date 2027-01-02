@@ -207,6 +207,7 @@ var GNUSTO_EFFECT_SPLITWINDOW    = '"TW"';
 var GNUSTO_EFFECT_SETWINDOW      = '"SW"';
 var GNUSTO_EFFECT_ERASEWINDOW    = '"YW"';
 var GNUSTO_EFFECT_ERASELINE      = '"YL"';
+var GNUSTO_EFFECT_RESETWINDOW    = '"RW"';
 
 // Returned if the story wants to set the position of
 // the cursor in the upper window. The upper window should
@@ -251,6 +252,7 @@ function label_for_effect(val)
     case GNUSTO_EFFECT_SPLITWINDOW: return 'SPLITWINDOW';
     case GNUSTO_EFFECT_SETWINDOW: return 'SETWINDOW';
     case GNUSTO_EFFECT_ERASEWINDOW: return 'ERASEWINDOW';
+    case GNUSTO_EFFECT_RESETWINDOW: return 'RESETWINDOW';
     case GNUSTO_EFFECT_ERASELINE: return 'ERASELINE';
     case GNUSTO_EFFECT_SETCURSOR: return 'SETCURSOR';
     case GNUSTO_EFFECT_SETBUFFERMODE: return 'SETBUFFERMODE';
@@ -700,7 +702,7 @@ function handleZ_nop(engine, a) {
 
 function handleZ_restart(engine, a) {
     engine.m_compilation_running=0;
-    return "m_effects=["+GNUSTO_EFFECT_ERASEWINDOW+",0];resetStory();return";
+    return "m_effects=["+GNUSTO_EFFECT_RESETWINDOW+",0];resetStory();return";
 }
 
 function handleZ_ret_popped(engine, a) {
